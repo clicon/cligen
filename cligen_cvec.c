@@ -130,10 +130,9 @@ cvec *
 cvec_from_var(cg_var *cv)
 {
     cvec   *newvec = NULL;
-    cg_var *tail = NULL;
 
     if (cv && (newvec = cvec_new(0))) {
-        if ((tail = cvec_append_var(newvec, cv)) == NULL) {
+        if (cvec_append_var(newvec, cv) == NULL) {
             cvec_free(newvec);
             newvec = NULL;
         }

@@ -65,6 +65,8 @@ co_callback_next(cg_callback *cc)
     return cc->cc_next;
 }
 
+static int co_callback_one_free(cg_callback *cc);
+
 /*! Copy a linked list of cg_obj callback objects
  *
  * Copy a linked list of cg_obj callback objects, including function pointer,
@@ -103,7 +105,7 @@ co_callback_copy(cg_callback  *cc0,
     retval = 0;
  done:
     if (cc1)
-        free(cc1);
+        co_callback_one_free(cc1);
     return retval;
 }
 

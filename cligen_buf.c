@@ -315,6 +315,7 @@ vcprintf(cbuf       *cb,
  ok:
     retval = 0;
  done:
+    va_end(ap1);
     return retval;
 }
 

@@ -1290,7 +1290,6 @@ char *
 cligen_reason(const char *fmt, ...)
 {
     char   *reason;
-    int     res;
     int     len;
     va_list ap;
 
@@ -1301,7 +1300,7 @@ cligen_reason(const char *fmt, ...)
     if ((reason = malloc(len)) == NULL)
         return NULL;
     va_start(ap, fmt);
-    if ((res = vsnprintf(reason, len, fmt, ap)) < 0){
+    if (vsnprintf(reason, len, fmt, ap) < 0){
         free(reason);
         reason = NULL;
     }

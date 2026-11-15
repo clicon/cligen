@@ -573,15 +573,15 @@ match_bindvars(cligen_handle h,
         co_orig = co->co_ref;
         /* Once so translate only is done once */
     if (co->co_type == CO_VARIABLE){
-        if ((cv = add_cov_to_cvec(h, co, token, cvv)) == NULL)
+        if (add_cov_to_cvec(h, co, token, cvv) == NULL)
             goto done;
     }
     else if (co->co_type == CO_COMMAND &&
              co_orig != NULL && co_orig->co_type == CO_VARIABLE){
         /* Once so translate only is done once */
-        if ((cv = add_cov_to_cvec(h, co_orig,
-                                  co->co_value?co->co_value:co->co_command,
-                                  cvv)) == NULL)
+        if (add_cov_to_cvec(h, co_orig,
+                            co->co_value?co->co_value:co->co_command,
+                            cvv) == NULL)
             goto done;
     }
     else{
@@ -728,7 +728,7 @@ match_pattern_sets_local(cligen_handle  h,
     case 0:
         break;
     case 1:
-        if (co_match->co_type == CO_COMMAND &&
+        if (co_match && co_match->co_type == CO_COMMAND &&
             co_orig && co_orig->co_type == CO_VARIABLE)
             if (co_value_set(co_orig, co_match->co_command) < 0)
                 goto done;

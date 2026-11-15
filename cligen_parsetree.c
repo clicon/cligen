@@ -139,7 +139,7 @@ pt_vec_i_get(parse_tree *pt,
 {
     struct cg_obj **ptvec;
 
-    if (pt == NULL || i<0 || i>pt->pt_len){
+    if (pt == NULL || i<0 || i>=pt->pt_len){
        errno = EINVAL;
        return NULL;
     }

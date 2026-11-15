@@ -587,12 +587,13 @@ print_help_lines(cligen_handle h,
     int              maxlen = 0;
     int              nrcmd = 0;
     int              column_width;
-    unsigned int     len;
+    int              len;
 
     if ((cb = cbuf_new()) == NULL)
         return -1;
     /* Go through match vector and collect commands and helps */
-    len = pt_len_get(ptmatch);
+    if ((len = pt_len_get(ptmatch)) < 0)
+        goto done;
     if ((chvec = calloc(len, sizeof(struct cligen_help))) ==NULL){
         perror("calloc");
         goto done;
@@ -618,8 +619,10 @@ print_help_lines(cligen_handle h,
         ch = &chvec[nrcmd];
         if ((ch->ch_cmd = strdup(cmd)) == NULL)
             goto done;
-        if (co->co_helpstring && cligen_txt2cvv(co->co_helpstring, &ch->ch_helpvec) < 0)
+        if (co->co_helpstring && cligen_txt2cvv(co->co_helpstring, &ch->ch_helpvec) < 0){
+            cligen_help_clear(ch);
             goto done;
+        }
         if (nrcmd && cligen_help_eq(&chvec[nrcmd-1], ch, 1) == 1){
             cligen_help_clear(ch);
             continue;

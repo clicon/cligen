@@ -691,7 +691,7 @@ pt_expand_choice(cg_obj       *co,
     char   *c;
     char   *cdup;
     cg_obj *con = NULL;
-    char   *helptext;
+    char   *helptext = NULL;
 
     /* parse co_choice and get alternatives, with optional parallel help texts in co_choice_help */
     if (co->co_choice){
@@ -713,6 +713,7 @@ pt_expand_choice(cg_obj       *co,
                 goto done;
             if (transform_var_to_cmd(con, cdup, helptext) < 0)
                 goto done;
+            helptext = NULL; /* ownership transferred to con->co_helpstring */
             if (cvv_filter && co_filter_set(con, cvv_filter) == NULL)
                 goto done;
             /* con may be deleted in the call and need to be replaced */
@@ -729,6 +730,8 @@ pt_expand_choice(cg_obj       *co,
         co_free(con, 0);
     if (cp)
         free(cp);
+    if (helptext)
+        free(helptext);
     return retval;
 }
 

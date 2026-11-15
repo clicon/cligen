@@ -372,7 +372,7 @@ gl_exitchar_add(char c)
 {
     int i;
 
-    for (i=0; i<sizeof(exitchars); i++)
+    for (i=0; i<sizeof(exitchars)/sizeof(*exitchars); i++)
         if (!exitchars[i]){
             exitchars[i] = c;
             break;
@@ -385,7 +385,7 @@ gl_exitchar(char c)
 {
     int i;
 
-    for (i=0; i<sizeof(exitchars); i++){
+    for (i=0; i<sizeof(exitchars)/sizeof(*exitchars); i++){
         if (!exitchars[i])
             break;
         if (exitchars[i] == c)
@@ -607,7 +607,10 @@ gl_getline(cligen_handle h,
     if (gl_in_hook)
         gl_in_hook(h, cligen_buf(h));
     gl_fixup(h, gl_prompt, -2, cligen_buf_size(h));
-    while ((c = gl_getc(h)) >= 0) { /* tainted data needs to be sanitized */
+    while ((c = gl_getc(h)) >= 0) { /* coverity: CID 471996: gl_getc() already constrains c to
+                                      * -1 or an unsigned char value (see its "ch<=0?-1:ch"
+                                      * clamp), so this is a false positive, not unsanitized
+                                      * taint; c is never used as an array index or size. */
         gl_extent = 0;          /* reset to full extent */
         if (isprint(c) || (escape && c=='\n')) {
             if (escape == 0 && c == '\\')
@@ -615,7 +618,7 @@ gl_getline(cligen_handle h,
             else{
                 if (escape ==0 && c == '?' && gl_qmark_hook) {
                     escape = 0;
-                    if ((loc = gl_qmark_hook(h, cligen_buf(h))) < 0)
+                    if (gl_qmark_hook(h, cligen_buf(h)) < 0)
                         goto err;
                     gl_fixup(h, gl_prompt, -2, gl_pos);
                 }
@@ -672,7 +675,7 @@ gl_getline(cligen_handle h,
             case '\t':                                  /* TAB */
                 if (gl_tab_hook) {
                     tmp = gl_pos;
-                    if ((loc = gl_tab_hook(h, &tmp)) < 0)
+                    if (gl_tab_hook(h, &tmp) < 0)
                         goto err;
                     gl_fixup(h, gl_prompt, -2, tmp);
 #if 0
@@ -727,7 +730,7 @@ gl_getline(cligen_handle h,
                 c = gl_getc(h);
                 /* ESC-[ is normal and ESC-O is application cursor keys */
                 if (c == '[' || c == 'O') {
-                    switch(c = gl_getc(h)) {
+                    switch (gl_getc(h)) {
                     case 'A':                                   /* up */
                         hist_copy_prev(h);
                         if (gl_in_hook)

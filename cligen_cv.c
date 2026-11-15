@@ -2522,14 +2522,14 @@ cv2str(cg_var *cv,
                        cv->var_ipv4masklen);
         break;
     case CGV_IPV6ADDR:
-        if (inet_ntop(AF_INET6, &cv->var_ipv6addr, straddr, sizeof(straddr)) < 0){
+        if (inet_ntop(AF_INET6, &cv->var_ipv6addr, straddr, sizeof(straddr)) == NULL){
             fprintf(stderr, "inet_ntop: %s\n", strerror(errno));
             return -1;
         }
         len = snprintf(str, size, "%s", straddr);
         break;
     case CGV_IPV6PFX:
-        if (inet_ntop(AF_INET6, &cv->var_ipv6addr, straddr, sizeof(straddr)) < 0){
+        if (inet_ntop(AF_INET6, &cv->var_ipv6addr, straddr, sizeof(straddr)) == NULL){
             fprintf(stderr, "inet_ntop: %s\n", strerror(errno));
             return -1;
         }
@@ -3523,27 +3523,35 @@ cv_to_int64(cg_var   *cv,
     case CGV_INT8:
         retval = 1;
         *i64 = cv->var_int8;
+        break;
     case CGV_INT16:
         retval = 1;
         *i64 = cv->var_int16;
+        break;
     case CGV_INT32:
         retval = 1;
         *i64 = cv->var_int32;
+        break;
     case CGV_INT64:
         retval = 1;
         *i64 = cv->var_int64;
+        break;
     case CGV_UINT8:
         retval = 0;
         *u64 = cv->var_uint8;
+        break;
     case CGV_UINT16:
         retval = 0;
         *u64 = cv->var_uint16;
+        break;
     case CGV_UINT32:
         retval = 0;
         *u64 = cv->var_uint32;
+        break;
     case CGV_UINT64:
         retval = 0;
         *u64 = cv->var_uint64;
+        break;
     default:
         break;
     }
@@ -3589,10 +3597,9 @@ cv_cmp_ints(cg_var *cv1,
     else if (ret1 > 0 && ret2 == 0){ /* cv1 signed, cv2 unsigned */
         return cv_cmp_int64_uint64(i641, u642);
     }
-    else if (ret1 == 0 && ret2 > 0){ /* cv1 unsigned, cv2 signed */
+    else { /* cv1 unsigned, cv2 signed */
         return -cv_cmp_int64_uint64(i642, u641);
     }
-    return 0;
 }
 
 /*! Compare two CLIgen variables as strcmp(3)

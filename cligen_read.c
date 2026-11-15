@@ -424,8 +424,10 @@ show_help_columns_mr(cligen_handle  h,
                 fprintf(stderr, "%s strdup: %s\n", __FUNCTION__, strerror(errno));
                 goto done;
             }
-            if (co->co_helpstring && cligen_txt2cvv(co->co_helpstring, &ch->ch_helpvec) < 0)
+            if (co->co_helpstring && cligen_txt2cvv(co->co_helpstring, &ch->ch_helpvec) < 0){
+                cligen_help_clear(ch);
                 goto done;
+            }
             if (nrcmd && cligen_help_eq(&chvec[nrcmd-1], ch, 0) == 1){
                 cligen_help_clear(ch);
                 continue;
@@ -489,7 +491,6 @@ show_help_line(cligen_handle h,
                cvec         *cvv)
 {
     int           retval = -1;
-    int           level;
     cvec         *cvt = NULL;      /* Tokenized string: vector of tokens */
     cvec         *cvr = NULL;      /* Rest variant,  eg remaining string in each step */
     cg_var       *cvlastt;         /* Last element in cvt */
@@ -511,7 +512,7 @@ show_help_line(cligen_handle h,
                       cvv,
                       &mr) < 0)
         goto done;
-    if ((level =  cligen_cvv_levels(cvt)) < 0)
+    if (cligen_cvv_levels(cvt) < 0)
         goto done;
 
     /* If last char is blank, look for next level in parse-tree
@@ -1054,6 +1055,7 @@ cligen_eval_pipe_post(cligen_handle h,
             if ((len = read(s, buf, 4096)) < 0){
                 switch (errno){
                 case ECONNRESET:
+                    len = 0;
                     break;
                 default:
                     perror("cligen_eval_pipe_post, read");

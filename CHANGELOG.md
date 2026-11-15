@@ -21,6 +21,10 @@
 ## 8.0.0
 Expected: January 2027
 
+### Features
+
+* Static analysis fixes via clang analyze and Coverity scan
+
 ## 7.9.0
 25 September 2026
 
