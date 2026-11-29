@@ -114,6 +114,22 @@ expectpart "$(printf 'first one\nnope over the\n\020\020\016\025more  now\002\00
 newtest "<esc>. with no previous line"
 expectpart "$(printf 'nope\033. over\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
 
+newtest "^_ undo a deleted word"
+expectpart "$(printf 'nope over the\027\037\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+# First what was typed last, in one go, and then the delete before it
+newtest "^_ undo twice"
+expectpart "$(printf 'nope\027over\037\037 the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope the": Unknown command'
+
+newtest "^_ undo a killed line, cursor where it was"
+expectpart "$(printf 'nope the\002\002\002\013\037over \n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "^_ undo completion"
+expectpart "$(printf 'Theo\t\037x\n' | $cligen_file -f $fspec 2>&1)" 0 '"Theox": Unknown command'
+
+newtest "^_ with nothing to undo"
+expectpart "$(printf '\037nope\037\037 over\n' | $cligen_file -f $fspec 2>&1)" 0 '"over": Unknown command'
+
 # Nothing of a sequence that has no meaning ends up in the line
 newtest "ANSI sequences without meaning"
 expectpart "$(printf 'nope\033[5~ over\033[2;5~ the\033[1;2P\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'

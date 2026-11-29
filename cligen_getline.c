@@ -72,6 +72,9 @@ static int      gl_yank(cligen_handle h);               /* yank killed text */
 static int      gl_kill_word_fwd(cligen_handle h, int pos); /* delete word forward */
 static int      gl_last_word(cligen_handle h);          /* insert last word of previous line */
 static void     gl_word(cligen_handle h, int dir);      /* move a word */
+static void     gl_undo_clear(void);                    /* forget what can be undone */
+static int      gl_undo_save(cligen_handle h);          /* save line for undo */
+static int      gl_undo(cligen_handle h);               /* undo last change */
 static int      gl_getseq(cligen_handle h, int *p1, int *p2); /* read escape sequence */
 
 static void     search_addchar(cligen_handle h, int c); /* increment search string */
@@ -96,6 +99,11 @@ static char     gl_quitc = 0;           /* keyboard SIGQUIT char (^]) */
 static char     gl_suspc = 0;           /* keyboard SIGTSTP char (^Z) */
 static char     gl_dsuspc = 0;          /* delayed SIGTSTP char */
 static int      gl_search_mode = 0;     /* search mode flag */
+
+#define GL_UNDO_MAX 32                  /* nr of changes that can be undone */
+static char    *gl_undo_buf[GL_UNDO_MAX]; /* lines as they were, oldest first */
+static int      gl_undo_pos[GL_UNDO_MAX]; /* and where the cursor was in them */
+static int      gl_undo_nr = 0;
 
 static int exitchars[8] = {0,}; /* 8 different exit chars should be enough */
 static int gl_iseof = 0;
@@ -602,11 +610,14 @@ gl_getline(cligen_handle h,
     int   escape = 0;
     int   p1;
     int   p2;
+    int   insert;
+    int   inserting = 0;
 #ifdef __unix__
     int   sig;
 #endif
 
     gl_init1();
+    gl_undo_clear();
     gl_prompt = (cligen_prompt(h))? cligen_prompt(h) : "";
     cligen_buf(h)[0] = 0;
     if (gl_in_hook)
@@ -617,6 +628,12 @@ gl_getline(cligen_handle h,
                                       * clamp), so this is a false positive, not unsanitized
                                       * taint; c is never used as an array index or size. */
         gl_extent = 0;          /* reset to full extent */
+        /* What is typed in one go is undone in one go */
+        insert = isprint(c) || c >= 0x80;
+        if (c != '\037' && !gl_search_mode && !(insert && inserting))
+            if (gl_undo_save(h) < 0)
+                goto err;
+        inserting = insert;
         if (isprint(c) || (escape && c=='\n')) {
             if (escape == 0 && c == '\\')
                escape++;
@@ -719,6 +736,8 @@ gl_getline(cligen_handle h,
             case '\027': if (gl_kill_word(h, gl_pos) < 0) goto err;/* ^W */
                 break;
             case '\031': if (gl_yank(h) < 0) goto err;          /* ^Y */
+                break;
+            case '\037': if (gl_undo(h) < 0) goto err;          /* ^_ */
                 break;
             case '\032':                                      /* ^Z */
                 if(gl_susp_hook) {
@@ -877,14 +896,17 @@ gl_getline(cligen_handle h,
     } /* while */
     cligen_buf(h)[0] = 0;
  done:
+    gl_undo_clear();
     gl_cleanup();
     *buf = cligen_buf(h);
     return 0;
  exit: /* ie exit from cli, not necessarily error */
+    gl_undo_clear();
     gl_exit(h);
     *buf = cligen_buf(h);
     return 0;
  err: /* fatal error */
+    gl_undo_clear();
     gl_cleanup();
     return -1;
 }
@@ -1152,6 +1174,80 @@ gl_last_word(cligen_handle h)
     for (; i < end; i++)
         if (gl_addchar(h, line[i]) < 0)
             return -1;
+    return 0;
+}
+
+/*! Forget the lines saved for undo
+ */
+static void
+gl_undo_clear(void)
+{
+    while (gl_undo_nr > 0)
+        free(gl_undo_buf[--gl_undo_nr]);
+}
+
+/*! Save the line as it is, to go back to with undo
+ *
+ * Called before every key, and saves the line if it is not as last saved.
+ * If it is, only the cursor has moved.  When full, the oldest is dropped.
+ * @param[in]  h     CLIgen handle
+ * @retval     0     OK
+ * @retval    -1     Error
+ */
+static int
+gl_undo_save(cligen_handle h)
+{
+    char *line;
+
+    if (gl_undo_nr > 0 && strcmp(gl_undo_buf[gl_undo_nr-1], cligen_buf(h)) == 0) {
+        gl_undo_pos[gl_undo_nr-1] = gl_pos;
+        return 0;
+    }
+    if ((line = strdup(cligen_buf(h))) == NULL)
+        return -1;
+    if (gl_undo_nr == GL_UNDO_MAX) {
+        free(gl_undo_buf[0]);
+        gl_undo_nr--;
+        memmove(&gl_undo_buf[0], &gl_undo_buf[1], gl_undo_nr*sizeof(gl_undo_buf[0]));
+        memmove(&gl_undo_pos[0], &gl_undo_pos[1], gl_undo_nr*sizeof(gl_undo_pos[0]));
+    }
+    gl_undo_buf[gl_undo_nr] = line;
+    gl_undo_pos[gl_undo_nr] = gl_pos;
+    gl_undo_nr++;
+    return 0;
+}
+
+/*! Undo the last change of the line
+ *
+ * @param[in]  h     CLIgen handle
+ * @retval     0     OK
+ * @retval    -1     Error
+ */
+static int
+gl_undo(cligen_handle h)
+{
+    char *line;
+    int   pos;
+
+    /* Skip what is the same as the line is now, there is nothing to undo in it */
+    while (gl_undo_nr > 0 && strcmp(gl_undo_buf[gl_undo_nr-1], cligen_buf(h)) == 0)
+        free(gl_undo_buf[--gl_undo_nr]);
+    if (gl_undo_nr == 0) {
+        gl_putc('\007');
+        return 0;
+    }
+    gl_undo_nr--;
+    line = gl_undo_buf[gl_undo_nr];
+    pos = gl_undo_pos[gl_undo_nr];
+    if (cligen_buf_increase(h, strlen(line)+1) < 0) {
+        free(line);
+        return -1;
+    }
+    memcpy(cligen_buf(h), line, strlen(line)+1);
+    free(line);
+    if (gl_in_hook)
+        gl_in_hook(h, cligen_buf(h));
+    gl_fixup(h, cligen_prompt(h), 0, pos);
     return 0;
 }
 
