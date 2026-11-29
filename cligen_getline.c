@@ -70,6 +70,7 @@ static int      gl_puts(char *buf);     /* write a line to terminal */
 static void     gl_transpose(cligen_handle h);  /* transpose two chars */
 static int      gl_yank(cligen_handle h);               /* yank killed text */
 static void     gl_word(cligen_handle h, int dir);      /* move a word */
+static int      gl_getseq(cligen_handle h, int *p1, int *p2); /* read escape sequence */
 
 static void     search_addchar(cligen_handle h, int c); /* increment search string */
 static void     search_term(cligen_handle);     /* reset with current contents */
@@ -597,6 +598,8 @@ gl_getline(cligen_handle h,
     int   tmp;
     char *gl_prompt;
     int   escape = 0;
+    int   p1;
+    int   p2;
 #ifdef __unix__
     int   sig;
 #endif
@@ -730,7 +733,8 @@ gl_getline(cligen_handle h,
                 c = gl_getc(h);
                 /* ESC-[ is normal and ESC-O is application cursor keys */
                 if (c == '[' || c == 'O') {
-                    switch (gl_getc(h)) {
+                    /* A second parameter is a modifier: shift, alt or ctrl */
+                    switch (gl_getseq(h, &p1, &p2)) {
                     case 'A':                                   /* up */
                         hist_copy_prev(h);
                         if (gl_in_hook)
@@ -743,18 +747,36 @@ gl_getline(cligen_handle h,
                             gl_in_hook(h, cligen_buf(h));
                         gl_fixup(h, gl_prompt, 0, cligen_buf_size(h));
                         break;
-                    case 'C': gl_fixup(h, gl_prompt, -1, gl_pos+1); /* right */
+                    case 'C':                                   /* right */
+                        if (p2 > 1)
+                            gl_word(h, 1);
+                        else
+                            gl_fixup(h, gl_prompt, -1, gl_pos+1);
                         break;
-                    case 'D': gl_fixup(h, gl_prompt, -1, gl_pos-1); /* left */
+                    case 'D':                                   /* left */
+                        if (p2 > 1)
+                            gl_word(h, -1);
+                        else
+                            gl_fixup(h, gl_prompt, -1, gl_pos-1);
                         break;
                     case 'H': gl_fixup(h, gl_prompt, -1, 0); /* home */
                         break;
                     case 'F': gl_fixup(h, gl_prompt, -1, cligen_buf_size(h)); /* end */
                         break;
-                    case '3': /* del */
-                        if (gl_getc(h) != '~')
+                    case '~':
+                        switch (p1) {
+                        case 1: case 7:                         /* home */
+                            gl_fixup(h, gl_prompt, -1, 0);
                             break;
-                        gl_del(h, 0);
+                        case 4: case 8:                         /* end */
+                            gl_fixup(h, gl_prompt, -1, cligen_buf_size(h));
+                            break;
+                        case 3:                                 /* del */
+                            gl_del(h, 0);
+                            break;
+                        default: gl_putc('\007');       /* insert, page up and such */
+                            break;
+                        }
                         break;
                     default: gl_putc('\007');         /* who knows */
                         break;
@@ -1056,6 +1078,42 @@ gl_kill_word(cligen_handle h,
         gl_fixup(h, cligen_prompt(h), -2, pos);
     }
     return 0;
+}
+
+/*! Read an escape sequence to its end, after ESC [ or ESC O
+ *
+ * The sequence has parameters, numbers with ';' between them, and then a final
+ * character that tells what it is.  Home is ESC [ H on one terminal and
+ * ESC [ 1 ~ on another, and right arrow with ctrl held is ESC [ 1 ; 5 C.
+ * All of the sequence is read, also when nothing is done with it, since what
+ * is left of it would be read as characters of the line.
+ * @param[in]  h     CLIgen handle
+ * @param[out] p1    First parameter, 0 if none
+ * @param[out] p2    Second parameter, 0 if none
+ * @retval     c     Final character of the sequence, -1 on end of input
+ */
+static int
+gl_getseq(cligen_handle h,
+          int          *p1,
+          int          *p2)
+{
+    int c;
+    int n = 0;
+    int par[2] = {0, 0};
+
+    while ((c = gl_getc(h)) >= 0) {
+        if (isdigit(c)) {
+            if (n < 2 && par[n] < 1000)
+                par[n] = par[n]*10 + c - '0';
+        }
+        else if (c == ';')
+            n++;
+        else
+            break;
+    }
+    *p1 = par[0];
+    *p2 = par[1];
+    return c;
 }
 
 /*! Move forward or backword one word

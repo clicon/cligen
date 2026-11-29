@@ -67,6 +67,32 @@ expectpart "$(echo -n "TheodoricThe			" | $cligen_file -f $fspec)" 0 "Theodoric
 newtest "ANSI arrows right/left/del"
 expectpart "$(echo -n "Theodoric [A[B[C[D[3			" | $cligen_file -f $fspec  2>&1)" 0 "Theodoric" "chief"
 
+# A line that is no command is shown as it was when entered
+newtest "ANSI home/end"
+expectpart "$(printf 'ope over\033[Hn\033[F the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, as ESC [ 1 ~ and ESC [ 4 ~"
+expectpart "$(printf 'ope over\033[1~n\033[4~ the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, as ESC [ 7 ~ and ESC [ 8 ~"
+expectpart "$(printf 'ope over\033[7~n\033[8~ the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, application cursor keys"
+expectpart "$(printf 'ope over\033OHn\033OF the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI del"
+expectpart "$(printf 'nope xover\033[D\033[D\033[D\033[D\033[D\033[3~\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
+newtest "ANSI ctrl-left/right"
+expectpart "$(printf 'nope ver the\033[1;5D\033[1;5Do\033[1;5CX\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over Xthe": Unknown command'
+
+newtest "ANSI alt-left/right"
+expectpart "$(printf 'nope ver the\033[1;3D\033[1;3Do\033[1;3CX\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over Xthe": Unknown command'
+
+# Nothing of a sequence that has no meaning ends up in the line
+newtest "ANSI sequences without meaning"
+expectpart "$(printf 'nope\033[5~ over\033[2;5~ the\033[1;2P\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
 # XXX: does not work "ruled over the shores of the Hreiðsea"
 newtest "UTF-8: UTF-2"
 expectpart "$(echo -n "ruled over the shores of the Hreiðsea" | $cligen_file -f $fspec -u 2>&1)" 0 "ruled over the shores of the Hrei" "ð"
