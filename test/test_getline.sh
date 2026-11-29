@@ -105,6 +105,15 @@ expectpart "$(printf 'nope over xxx\033\177the\n' | $cligen_file -f $fspec 2>&1)
 newtest "<esc>^h"
 expectpart "$(printf 'nope over xxx\033\010the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
 
+newtest "<esc>. last word of the previous line"
+expectpart "$(printf 'nope over the  \nmore \033.\n' | $cligen_file -f $fspec 2>&1)" 0 '"more the": Unknown command'
+
+newtest "<esc>. in the middle of a line, with the history moved"
+expectpart "$(printf 'first one\nnope over the\n\020\020\016\025more  now\002\002\002\002\033_\n' | $cligen_file -f $fspec 2>&1)" 0 '"more the now": Unknown command'
+
+newtest "<esc>. with no previous line"
+expectpart "$(printf 'nope\033. over\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
 # Nothing of a sequence that has no meaning ends up in the line
 newtest "ANSI sequences without meaning"
 expectpart "$(printf 'nope\033[5~ over\033[2;5~ the\033[1;2P\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'

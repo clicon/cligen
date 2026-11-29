@@ -70,6 +70,7 @@ static int      gl_puts(char *buf);     /* write a line to terminal */
 static void     gl_transpose(cligen_handle h);  /* transpose two chars */
 static int      gl_yank(cligen_handle h);               /* yank killed text */
 static int      gl_kill_word_fwd(cligen_handle h, int pos); /* delete word forward */
+static int      gl_last_word(cligen_handle h);          /* insert last word of previous line */
 static void     gl_word(cligen_handle h, int dir);      /* move a word */
 static int      gl_getseq(cligen_handle h, int *p1, int *p2); /* read escape sequence */
 
@@ -791,6 +792,9 @@ gl_getline(cligen_handle h,
                     gl_word(h, 1);
                 } else if (c == 'b' || c == 'B') {
                     gl_word(h, -1);
+                } else if (c == '.' || c == '_') {
+                    if (gl_last_word(h) < 0)
+                        goto err;
                 } else if (c == 'd' || c == 'D') {
                     if (gl_kill_word_fwd(h, gl_pos) < 0)
                         goto err;
@@ -1119,6 +1123,35 @@ gl_kill_word_fwd(cligen_handle h,
         memmove(cligen_buf(h)+pos, cligen_buf(h)+end, gl_cnt-end+1);
         gl_fixup(h, cligen_prompt(h), pos, pos);
     }
+    return 0;
+}
+
+/*! Insert the last word of the previous line in the history
+ *
+ * @param[in]  h     CLIgen handle
+ * @retval     0     OK
+ * @retval    -1     Error
+ */
+static int
+gl_last_word(cligen_handle h)
+{
+    int   pos = hist_pos(h);
+    char *line;
+    int   end;
+    int   i;
+
+    hist_pos_set(h, hist_last_get(h));
+    line = hist_prev(h);        /* rings the bell if there is none */
+    hist_pos_set(h, pos);
+    end = strlen(line);
+    while (end > 0 && isspace((int)line[end-1]))
+        end--;
+    i = end;
+    while (i > 0 && !isspace((int)line[i-1]))
+        i--;
+    for (; i < end; i++)
+        if (gl_addchar(h, line[i]) < 0)
+            return -1;
     return 0;
 }
 
