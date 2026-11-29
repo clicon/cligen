@@ -69,6 +69,7 @@ static int      gl_puts(char *buf);     /* write a line to terminal */
 
 static void     gl_transpose(cligen_handle h);  /* transpose two chars */
 static int      gl_yank(cligen_handle h);               /* yank killed text */
+static int      gl_kill_word_fwd(cligen_handle h, int pos); /* delete word forward */
 static void     gl_word(cligen_handle h, int dir);      /* move a word */
 static int      gl_getseq(cligen_handle h, int *p1, int *p2); /* read escape sequence */
 
@@ -772,7 +773,12 @@ gl_getline(cligen_handle h,
                             gl_fixup(h, gl_prompt, -1, cligen_buf_size(h));
                             break;
                         case 3:                                 /* del */
-                            gl_del(h, 0);
+                            if (p2 > 1){
+                                if (gl_kill_word_fwd(h, gl_pos) < 0)
+                                    goto err;
+                            }
+                            else
+                                gl_del(h, 0);
                             break;
                         default: gl_putc('\007');       /* insert, page up and such */
                             break;
@@ -785,6 +791,12 @@ gl_getline(cligen_handle h,
                     gl_word(h, 1);
                 } else if (c == 'b' || c == 'B') {
                     gl_word(h, -1);
+                } else if (c == 'd' || c == 'D') {
+                    if (gl_kill_word_fwd(h, gl_pos) < 0)
+                        goto err;
+                } else if (c == '\010' || c == '\177') {
+                    if (gl_kill_word(h, gl_pos) < 0)
+                        goto err;
                 } else
                     gl_putc('\007');
                 break;
@@ -1076,6 +1088,36 @@ gl_kill_word(cligen_handle h,
         for (i=gl_pos; i < gl_cnt; i++)
             gl_putc(cligen_buf(h)[i]);
         gl_fixup(h, cligen_prompt(h), -2, pos);
+    }
+    return 0;
+}
+
+/*! Delete one word forward from pos
+ *
+ * @param[in]  h     CLIgen handle
+ * @param[in]  pos   Delete to the end of the word at pos, or of the next one
+ * @retval     0     OK
+ * @retval    -1     Error
+ */
+static int
+gl_kill_word_fwd(cligen_handle h,
+                 int           pos)
+{
+    int end = pos;
+
+    if (pos >= gl_cnt)
+        gl_putc('\007');
+    else {
+        while (end < gl_cnt && isspace((int)cligen_buf(h)[end]))
+            end++;
+        while (end < gl_cnt && !isspace((int)cligen_buf(h)[end]))
+            end++;
+        if (cligen_killbuf_increase(h, end-pos) < 0)
+            return -1;
+        strncpy(cligen_killbuf(h), cligen_buf(h)+pos, end-pos);
+        cligen_killbuf(h)[end-pos] = '\0';
+        memmove(cligen_buf(h)+pos, cligen_buf(h)+end, gl_cnt-end+1);
+        gl_fixup(h, cligen_prompt(h), pos, pos);
     }
     return 0;
 }

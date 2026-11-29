@@ -89,6 +89,22 @@ expectpart "$(printf 'nope ver the\033[1;5D\033[1;5Do\033[1;5CX\n' | $cligen_fil
 newtest "ANSI alt-left/right"
 expectpart "$(printf 'nope ver the\033[1;3D\033[1;3Do\033[1;3CX\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over Xthe": Unknown command'
 
+# Back two words and delete one forward, then put it back at the end
+newtest "<esc>d,^y"
+expectpart "$(printf 'nope the over\033b\033b\033d\005\031\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope overthe": Unknown command'
+
+newtest "ANSI ctrl-del"
+expectpart "$(printf 'nope the over\033b\033b\033[3;5~\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
+newtest "<esc>d at end of line"
+expectpart "$(printf 'nope over\033d the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "<esc>backspace"
+expectpart "$(printf 'nope over xxx\033\177the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "<esc>^h"
+expectpart "$(printf 'nope over xxx\033\010the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
 # Nothing of a sequence that has no meaning ends up in the line
 newtest "ANSI sequences without meaning"
 expectpart "$(printf 'nope\033[5~ over\033[2;5~ the\033[1;2P\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
