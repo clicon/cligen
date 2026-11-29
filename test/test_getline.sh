@@ -67,6 +67,73 @@ expectpart "$(echo -n "TheodoricThe			" | $cligen_file -f $fspec)" 0 "Theodoric
 newtest "ANSI arrows right/left/del"
 expectpart "$(echo -n "Theodoric [A[B[C[D[3			" | $cligen_file -f $fspec  2>&1)" 0 "Theodoric" "chief"
 
+# A line that is no command is shown as it was when entered
+newtest "ANSI home/end"
+expectpart "$(printf 'ope over\033[Hn\033[F the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, as ESC [ 1 ~ and ESC [ 4 ~"
+expectpart "$(printf 'ope over\033[1~n\033[4~ the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, as ESC [ 7 ~ and ESC [ 8 ~"
+expectpart "$(printf 'ope over\033[7~n\033[8~ the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI home/end, application cursor keys"
+expectpart "$(printf 'ope over\033OHn\033OF the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "ANSI del"
+expectpart "$(printf 'nope xover\033[D\033[D\033[D\033[D\033[D\033[3~\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
+newtest "ANSI ctrl-left/right"
+expectpart "$(printf 'nope ver the\033[1;5D\033[1;5Do\033[1;5CX\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over Xthe": Unknown command'
+
+newtest "ANSI alt-left/right"
+expectpart "$(printf 'nope ver the\033[1;3D\033[1;3Do\033[1;3CX\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over Xthe": Unknown command'
+
+# Back two words and delete one forward, then put it back at the end
+newtest "<esc>d,^y"
+expectpart "$(printf 'nope the over\033b\033b\033d\005\031\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope overthe": Unknown command'
+
+newtest "ANSI ctrl-del"
+expectpart "$(printf 'nope the over\033b\033b\033[3;5~\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
+newtest "<esc>d at end of line"
+expectpart "$(printf 'nope over\033d the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "<esc>backspace"
+expectpart "$(printf 'nope over xxx\033\177the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "<esc>^h"
+expectpart "$(printf 'nope over xxx\033\010the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "<esc>. last word of the previous line"
+expectpart "$(printf 'nope over the  \nmore \033.\n' | $cligen_file -f $fspec 2>&1)" 0 '"more the": Unknown command'
+
+newtest "<esc>. in the middle of a line, with the history moved"
+expectpart "$(printf 'first one\nnope over the\n\020\020\016\025more  now\002\002\002\002\033_\n' | $cligen_file -f $fspec 2>&1)" 0 '"more the now": Unknown command'
+
+newtest "<esc>. with no previous line"
+expectpart "$(printf 'nope\033. over\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over": Unknown command'
+
+newtest "^_ undo a deleted word"
+expectpart "$(printf 'nope over the\027\037\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+# First what was typed last, in one go, and then the delete before it
+newtest "^_ undo twice"
+expectpart "$(printf 'nope\027over\037\037 the\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope the": Unknown command'
+
+newtest "^_ undo a killed line, cursor where it was"
+expectpart "$(printf 'nope the\002\002\002\013\037over \n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
+newtest "^_ undo completion"
+expectpart "$(printf 'Theo\t\037x\n' | $cligen_file -f $fspec 2>&1)" 0 '"Theox": Unknown command'
+
+newtest "^_ with nothing to undo"
+expectpart "$(printf '\037nope\037\037 over\n' | $cligen_file -f $fspec 2>&1)" 0 '"over": Unknown command'
+
+# Nothing of a sequence that has no meaning ends up in the line
+newtest "ANSI sequences without meaning"
+expectpart "$(printf 'nope\033[5~ over\033[2;5~ the\033[1;2P\n' | $cligen_file -f $fspec 2>&1)" 0 '"nope over the": Unknown command'
+
 # XXX: does not work "ruled over the shores of the Hreiðsea"
 newtest "UTF-8: UTF-2"
 expectpart "$(echo -n "ruled over the shores of the Hreiðsea" | $cligen_file -f $fspec -u 2>&1)" 0 "ruled over the shores of the Hrei" "ð"
