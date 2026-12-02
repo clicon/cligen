@@ -1121,6 +1121,7 @@ cligen_eval(cligen_handle h,
     void                *wh = NULL; /* eval wrap handle */
     int                  spipe = -1;
     pid_t                childpid = 0;
+    int                  cbret = 0;
 
     /* Save matched object for plugin use */
     if (h == NULL){
@@ -1163,12 +1164,13 @@ cligen_eval(cligen_handle h,
             /* Eval wrapper function so upper layers can make checks before and after callback */
             if (wrapfn)
                 (*wrapfn)(wraparg, &wh, cc->cc_fn_str, __FUNCTION__);
-            if ((*fn)(cligen_userhandle(h)?cligen_userhandle(h):h,
+            if ((cbret = (*fn)(cligen_userhandle(h)?cligen_userhandle(h):h,
                                 cvv1,
-                                argv) < 0){
+                                argv)) < 0){
                 if (argv != NULL)
                     cvec_free(argv);
                 cligen_fn_str_set(h, NULL);
+                retval = cbret;
                 goto done;
             }
             if (wrapfn && wh != NULL)
